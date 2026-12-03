@@ -796,7 +796,7 @@ class ConfirmTest(PageCase):
     def test_each_tweak_says_what_it_does_and_the_chips_keep_its_name(self):
         dom = self.server.dom("&diagsim=boot&scenario=installask")
         rows = [n for n in dom.find("ctrl-tweaks").walk() if "tw" in n.classes()]
-        self.assertEqual(len(rows), 12)
+        self.assertEqual(len(rows), 13)
         pops = {n.attrs["id"]: n for n in dom.walk() if "pop" in n.classes()}
         for row in rows:   # each explanation is in a pop-up behind its (i) button, outside the row
             info = next(n for n in row.walk() if "info" in n.classes())
@@ -922,7 +922,7 @@ class HelpTest(PageCase):
         self.assertEqual(text.count("It needs the Home ring's code."), 3)   # Battery alerts, Controller settings and Fixes
         order = [text.rindex(t + ".") for t in ("Xbox Series X|S controller over Bluetooth", "Rumble over Bluetooth", "Long rumble over Bluetooth", "Xbox 360 controller over cable", "Dimmer LEDs",
                                               "Battery alerts", "Controller settings", "Fixes", "Processor rest", "Finer stick movement", "Faster button reading",
-                                              "Faster Bluetooth input")]
+                                              "Faster Bluetooth input", "Several Bluetooth devices")]
         self.assertEqual(order, sorted(order))
 
     def test_the_hero_lists_the_tweaks_in_the_toggles_order(self):

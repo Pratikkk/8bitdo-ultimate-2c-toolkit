@@ -10,7 +10,8 @@ from unittest import mock
 from u2c_customfw import cli, transport
 from u2c_customfw.firmware import image, recipes
 from u2c_customfw.ops import backup as bkp, battlog, devices, patch, plan, probe, report, restore
-from u2c_customfw.ops.plan import OpError
+from u2c_customfw.ops.plan import INTERRUPTED, OpError
+from u2c_customfw.protocol import boot
 from u2c_customfw.sim import SimApp, SimBoot
 
 rnd = random.Random(11)
@@ -50,6 +51,19 @@ def noprogress(*a):
     pass
 
 
+class LossyBoot(SimBoot):
+    """A bootloader that acknowledges the writes lost(address) accepts but doesn't keep them."""
+
+    def __init__(self, flash, lost):
+        super().__init__(flash)
+        self.lost = lost
+
+    def xfer(self, r, timeout=0.5, accept=None):
+        if int.from_bytes(r[1:3], "little") == 3 and self.lost(int.from_bytes(r[13:17], "little")):
+            return (bytes([0, 5, 0, 0]) + r[1:3] + r[5:17]).ljust(64, b"\0")
+        return super().xfer(r, timeout, accept)
+
+
 class Base(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -62,6 +76,12 @@ class Base(unittest.TestCase):
 
 
 class BackupTest(Base):
+    def test_a_file_that_doesnt_read_back_identically_is_refused(self):
+        real = Path.write_bytes
+        with mock.patch.object(Path, "write_bytes", lambda p, data: real(p, data[:-1])), self.assertRaises(OpError) as e:
+            self.backup_of(controller_flash())
+        self.assertIn("read back identically", str(e.exception))
+
     def test_backup_saves_a_checked_file_and_identifies_stock(self):
         f = controller_flash()
         b = self.backup_of(f)
@@ -318,6 +338,39 @@ class PatchTest(Base):
         dev.fail_after = None
         patch.apply(dev, plan, noprogress)
         self.assertEqual(recipes.identify(bytes(dev.f[0x6000:0x18400])).recipes, ("bt_xbox",))
+
+    def test_bank_a_that_doesnt_read_back_is_an_interrupted_write(self):
+        dev = LossyBoot(self.flash, lambda a: a >= image.BASE)   # the writes are acknowledged and lost
+        plan = patch.plan_patch(dev, self.backup, STOCK_A, ["cable_360"])
+        self.assertTrue(plan.bank_a and not plan.other_sectors)
+        with self.assertRaises(OpError) as e:
+            patch.apply(dev, plan, noprogress)
+        self.assertIn("firmware read back", str(e.exception))
+        self.assertIn(INTERRUPTED, str(e.exception))
+
+    def test_other_sectors_that_dont_read_back_are_an_interrupted_write(self):
+        sector = 0x3F000
+        target = bytearray(image.FLASH_SIZE); target[sector:sector + image.SECTOR] = rnd.randbytes(image.SECTOR)
+        dev = LossyBoot(self.flash, lambda a: a >= sector)
+        with self.assertRaises(OpError) as e:
+            patch.apply(dev, patch.Plan(bytes(target), False, [sector], 1, "x"), noprogress)
+        self.assertIn("memory read back", str(e.exception))
+        self.assertIn(INTERRUPTED, str(e.exception))
+
+    def test_a_device_that_says_its_not_the_controller_is_refused_though_its_memory_matches(self):
+        dev = SimBoot(self.flash, identity=boot.DONGLE_ID)
+        with self.assertRaises(OpError) as e:
+            patch.check_unit(dev, self.backup)
+        self.assertIn("isn't the controller", str(e.exception))
+        self.assertEqual(dev.ops, [])
+
+    def test_another_bootloader_is_refused_though_the_address_matches(self):
+        other = bytearray(self.flash); other[0x100] ^= 1
+        dev = SimBoot(bytes(other))
+        with self.assertRaises(OpError) as e:
+            patch.check_unit(dev, self.backup)
+        self.assertIn("update-mode code is different", str(e.exception))
+        self.assertEqual(dev.ops, [])
 
     def test_writes_outside_the_allowed_range_are_refused(self):
         dev = SimBoot(self.flash)
@@ -657,6 +710,9 @@ class DevicesTest(unittest.TestCase):
                 self.assertEqual([(f.mode, f.info.name) for f in devices.find()], [("bluetooth_xbox", "8BitDo Ultimate 2C (X/S)")])
         with mock.patch.object(transport, "list_devices", lambda: [real]):
             self.assertEqual(devices.find(), [])   # a real Xbox controller alone isn't the 2C
+        linux = bt("Xbox Wireless Controller", "")   # Linux gives no manufacturer over Bluetooth, only the name
+        with mock.patch.object(transport, "list_devices", lambda: [linux, ours]):
+            self.assertEqual([f.info.name for f in devices.find()], ["8BitDo Ultimate 2C (X/S)"])
 
     def test_two_devices_of_the_same_mode_are_both_listed(self):
         d = lambda h: transport.DeviceInfo(0x2DC8, 0x3208, 0x8C, "USB", "x", h)

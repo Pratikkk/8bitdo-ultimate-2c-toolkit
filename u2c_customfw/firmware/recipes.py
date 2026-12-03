@@ -30,6 +30,7 @@ ALERTS_FLAG = 0x18FF0
 SETTINGS_FLAG = 0x18FF1
 REST_FLAG = 0x18FF2
 LONG_RUMBLE_CODE = (0x1734C, 0x173C0)  # the stock Report Map: unused once bt_xbox points the Report Map attribute at its own
+LOG_CODE = (0x9964, 0x9A6C, 0x9CAC)  # the battery log's code (1.1's is 264 bytes, 1.2's 260), then the zeros up to the end of the dead subtraction
 STICK_THRESHOLD = 14  # stock's is 20; noise at rest spans about 25 counts, and 14 lets it through about once every 2 s
 
 
@@ -215,8 +216,9 @@ def _make() -> dict[str, Recipe]:
             Edit(REST_FLAG, b"\1"),
         ), requires_group="ring"),
         Recipe("battery_log", "Battery log", ("cpu_rest",), (   # installed with Processor rest, never shown
-            Edit(0x9964, _blob("battlog.bin").ljust(0x9CAC - 0x9964, b"\0"),   # log_main_poll and battlog_poll, in the dead soft-float subtraction
-                 accepts=(_blob("battlog11.bin").ljust(0x9CAC - 0x9964, b"\0"),)),   # 1.1's, which unlocked the flash before each record
+            Edit(0x9964, _blob("battlog.bin").ljust(LOG_CODE[1] - 0x9964, b"\0"),   # log_main_poll and battlog_poll, in the dead soft-float subtraction
+                 accepts=(_blob("battlog11.bin").ljust(LOG_CODE[1] - 0x9964, b"\0"),)),   # 1.1's, which unlocked the flash before each record
+            Edit(LOG_CODE[1], bytes(LOG_CODE[2] - LOG_CODE[1]), superseded_by="multi_host"),  # the rest of the dead subtraction, zero as 1.1 and 1.2 install it
             Edit(0xA484, _blob("loghook.bin")),                  # the main loop's 100 ms call: the log first, then rest_main_poll
         )),
         Recipe("battery_table", "Battery level from a measured discharge", (), (   # in every install, never shown
@@ -243,6 +245,12 @@ def _make() -> dict[str, Recipe]:
         )),
         Recipe("ble_fast", "Faster Bluetooth input", ("ble_interval",), (
             Edit(0xA0DE, bytes.fromhex("06a006a100a2c8a3")),     # min = max 7.5 ms, the shortest Bluetooth allows; latency 0, timeout 2 s
+        )),
+        Recipe("multi_host", "Several Bluetooth devices", (), (   # four channels, each with its own address (multihost.c)
+            Edit(0x8544, _blob("mhcount.bin").ljust(0x86A0 - 0x8544, b"\0")),   # mh_count, in the dead multi-word multiply
+            Edit(LOG_CODE[1], _blob("mhcode.bin").ljust(LOG_CODE[2] - LOG_CODE[1], b"\0")),   # the rest, after the battery log's code
+            Edit(0xA118, _blob("mhhooka.bin")),                  # the Bluetooth init's copy of the address: the channel's instead
+            Edit(0xA198, _blob("mhhookb.bin")),                  # its bond count, which decides the advertising to the newest host
         )),
     )}
 

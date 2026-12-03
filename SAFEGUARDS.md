@@ -5,7 +5,7 @@ These are the checks the app makes before and while it writes to the controller 
 ## The controller
 
 - **Protected memory.** The app writes nothing below `0x6000`, where the bootloader lives, or at or above `0x73000`, where the configuration, the MAC address, the calibration and the Bluetooth pairings live. The bootloader is what runs update mode, so you can always restore.
-- **The firmware's own records.** Saving a Home ring level, an L4 or R4 mapping or the dead zone switch makes the firmware rewrite its own settings record at `0x73000`, as it already does for its other settings. Saving the settings makes it write its own record at `0x7a000`, which is blank on an original controller. The app itself never writes there.
+- **The firmware's own records.** Saving a Home ring level, an L4 or R4 mapping or the dead zone switch makes the firmware rewrite its own settings record at `0x73000`, as it already does for its other settings. Saving the settings makes it write its own record at `0x7a000`, which is blank on an original controller. With Several Bluetooth devices, it keeps its channels in a record at `0x7b000`, also blank on an original controller, and pairing a channel again deletes that channel's previous pairing. The app itself never writes there.
 - **A backup of the same controller.** A write needs a backup of that very unit: its bootloader must match, and so must its MAC address, allowing for the small change each new pairing makes.
 - **The right firmware.** The controller must be running the original firmware 1.09, with or without the tweaks.
 - **A pending update.** If the controller has a firmware update pending, the app refuses to install the tweaks.

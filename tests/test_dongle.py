@@ -133,7 +133,7 @@ class World:
         self.flash, self.mode = bytearray(flash_bytes), start
         self.infos = {"dongle": transport.DeviceInfo(0x2DC8, 0x301C, 0xFFA0, "USB", "IDLE", None),
                       "boot": transport.DeviceInfo(0x2DC8, 0x3208, 0x8C, "USB", "boot", None)}
-        self.sent = []
+        self.sent, self.boots, self.lost, self.identity = [], [], None, None   # lost(address): a write acknowledged but not kept
 
     def find(self):
         from u2c_customfw.ops import devices
@@ -158,9 +158,14 @@ class World:
                 if int.from_bytes(r[1:3], "little") == 7:
                     world.mode = "dongle"
                     return None
+                if world.lost and int.from_bytes(r[1:3], "little") == 3 and world.lost(int.from_bytes(r[13:17], "little")):
+                    return (bytes([0, 5, 0, 0]) + r[1:3] + r[5:17]).ljust(64, b"\0")
                 return SimBoot.xfer(self, r, timeout)
         b = Boot(bytes(self.flash))
         b.f = self.flash
+        if self.identity is not None:
+            b.identity = self.identity
+        self.boots.append(b)
         return b
 
 
@@ -217,6 +222,40 @@ class DongleWriteTest(unittest.TestCase):
         with self.assertRaises(OpError):
             dongle.target(rnd.randbytes(dongle.SIZE), ["dongle_360"])
 
+    def test_a_bank_that_isnt_recognised_is_refused_as_that(self):
+        with self.assertRaises(OpError) as e:
+            dongle.target(rnd.randbytes(dongle.SIZE), [])
+        self.assertIn("isn't one the app recognises", str(e.exception))
+
+    def test_a_new_bank_that_doesnt_come_out_as_known_is_refused(self):
+        from dataclasses import replace
+        from unittest import mock
+        names = dongle.NAMES["dongle_360"]
+        with mock.patch.dict(dongle.NAMES, {"dongle_360": replace(names, length_at=names.at + 1)}):   # the length lands in the string
+            self.assertTrue(dongle.state(STOCK)[0])
+            with self.assertRaises(OpError) as e:
+                dongle.target(STOCK, [])
+        self.assertIn("known checksum", str(e.exception))
+
+    def test_a_new_bank_with_other_tweaks_than_asked_is_refused(self):
+        from unittest import mock
+        title, ((at, old, _),) = dongle.TWEAKS["dongle_360"]
+        with mock.patch.dict(dongle.TWEAKS, {"dongle_360": (title, ((at, old, old),))}):   # a tweak that changes nothing reads as installed
+            with self.assertRaises(OpError) as e:
+                dongle.target(STOCK, [])
+        self.assertIn("known checksum", str(e.exception))
+
+    def test_a_new_bank_that_doesnt_hold_the_name_chosen_is_refused(self):
+        from dataclasses import replace
+        from unittest import mock
+        x = dongle.NAMES["dongle_360"]
+        twin = replace(dongle.NAMES["dongle_dinput"], at=x.at, size=x.size, length_at=x.length_at, stock=x.stock, code=())   # the same slot
+        with mock.patch.dict(dongle.NAMES, {"dongle_dinput": twin}):
+            self.assertTrue(dongle.state(STOCK)[0])
+            with self.assertRaises(OpError) as e:
+                dongle.target(STOCK, ["dongle_360"], {"dongle_360": "Another name"})
+        self.assertIn("known checksum", str(e.exception))
+
     def test_installing_enters_update_mode_writes_only_bank_a_and_comes_back(self):
         w = World(self.full)
         dongle.apply(w.find, w.open, self.full, XBOX, lambda *a: None, wait=0.01)
@@ -239,6 +278,50 @@ class DongleWriteTest(unittest.TestCase):
             dongle.apply(w.find, w.open, bytes(other), XBOX, lambda *a: None, wait=0.01)
         self.assertIn("nothing was written", str(e.exception))
         self.assertEqual(bytes(w.flash), self.full)
+
+    def test_the_idle_dongle_must_match_the_backup_before_it_enters_update_mode(self):
+        for at in (10, dongle.CAL + 3):   # its bootloader, its calibration
+            w = World(self.full)
+            other = bytearray(self.full); other[at] ^= 1
+            with self.assertRaises(OpError) as e:
+                dongle.apply(w.find, w.open, bytes(other), XBOX, lambda *a: None, wait=0.01)
+            self.assertIn("doesn't match the backup", str(e.exception))
+            self.assertNotIn("8105005100", w.sent)   # the command to enter update mode never went out
+            self.assertEqual((w.mode, w.boots, bytes(w.flash)), ("dongle", [], self.full))
+
+    def test_the_device_in_update_mode_must_be_the_dongle_and_match_the_backup(self):
+        def refused(world, backup, text):
+            with self.assertRaises(OpError) as e:
+                dongle.apply(world.find, world.open, backup, XBOX, lambda *a: None, wait=0.01)
+            self.assertIn(text, str(e.exception))
+            self.assertEqual([b.ops for b in world.boots], [[]])   # nothing erased or written
+            self.assertEqual(bytes(world.flash), self.full)
+        w = World(self.full, start="boot"); w.identity = 0x301B   # the controller's identity, the dongle's memory
+        refused(w, self.full, "isn't the dongle")
+        for at in (10, dongle.CAL + 3):   # the bootloader alone, then the calibration alone
+            other = bytearray(self.full); other[at] ^= 1
+            refused(World(self.full, start="boot"), bytes(other), "doesn't match the backup")
+
+    def test_a_write_that_doesnt_stick_is_caught_before_the_header_and_after_it(self):
+        w = World(self.full)
+        w.lost = lambda a: a == dongle.BASE + dongle.CHUNK   # one chunk of the body is lost
+        with self.assertRaises(OpError) as e:
+            dongle.apply(w.find, w.open, self.full, XBOX, lambda *a: None, wait=0.01)
+        self.assertIn("read back", str(e.exception))
+        self.assertEqual(bytes(w.flash[dongle.BASE:dongle.BASE + dongle.CHUNK]), b"\xff" * dongle.CHUNK)   # the header wasn't written
+        w = World(self.full)
+        w.lost = lambda a: a == dongle.BASE   # the header is lost
+        with self.assertRaises(OpError) as e:
+            dongle.apply(w.find, w.open, self.full, XBOX, lambda *a: None, wait=0.01)
+        self.assertIn(dongle.INTERRUPTED, str(e.exception))
+
+    def test_a_backup_that_doesnt_read_back_identically_is_refused(self):
+        from pathlib import Path
+        from unittest import mock
+        real = Path.write_bytes
+        with mock.patch.object(Path, "write_bytes", lambda p, data: real(p, data[:-1])), self.assertRaises(OpError) as e:
+            dongle.backup(SimApp(self.full), self.store, lambda *a: None)
+        self.assertIn("read back identically", str(e.exception))
 
     def test_a_staged_update_stops_the_write_before_update_mode_and_in_it(self):
         record = bytearray(self.full)

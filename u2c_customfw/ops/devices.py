@@ -20,6 +20,13 @@ DONGLE_BCD = 0x0103   # the patched dongle's bcdDevice; the controller by cable 
 REAL_XBOX = "Microsoft"   # a real Xbox controller's manufacturer: it has the 2C's Xbox IDs over Bluetooth, and isn't ours
 
 
+def real_xbox(d: DeviceInfo) -> bool:
+    """A real Xbox controller: Microsoft's, by its manufacturer where the system gives one (macOS; the 2C's firmware never
+    says Microsoft), or by its name, the only sign Linux gives over Bluetooth (Microsoft's pads call themselves "Xbox ...",
+    the 2C "8BitDo ...")."""
+    return REAL_XBOX in d.manufacturer or d.name.startswith("Xbox")
+
+
 @dataclass
 class Found:
     info: DeviceInfo
@@ -34,7 +41,7 @@ def find() -> list[Found]:
         for vendor, product, page, mode in MODES:
             if d.vendor == vendor and d.product == product and (page is None or d.usage_page == page):
                 if mode.startswith("bluetooth"):
-                    if "Bluetooth" not in d.transport or any(f.mode == mode for f in out) or d.manufacturer == REAL_XBOX:
+                    if "Bluetooth" not in d.transport or any(f.mode == mode for f in out) or real_xbox(d):
                         continue
                 out.append(Found(d, "dongle_paired" if mode == "cable_360" and d.version == DONGLE_BCD else mode))
     return out
