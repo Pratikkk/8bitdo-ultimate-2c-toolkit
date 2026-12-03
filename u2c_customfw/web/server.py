@@ -102,7 +102,7 @@ def make_server(store: Path, port: int = 0):
             """Read the battery log by cable and save it as CSV in the app's folder, shown in Finder."""
             if runner.running:
                 return self.send(409, json.dumps({"error": "Another task is running."}))
-            ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
+            ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired", "wired_dinput")]
             if len(ours) != 1:
                 return self.send(200, json.dumps({"error": "Connect the controller by cable to save its battery log."}))
             try:
@@ -131,7 +131,7 @@ def make_server(store: Path, port: int = 0):
             if not self.auth():
                 return
             found = cli.find()
-            cable = [f for f in found if f.mode in ("cable", "cable_360", "wired")]
+            cable = [f for f in found if f.mode in ("cable", "cable_360", "wired", "wired_dinput")]
             if len(cable) == 1:
                 if not runner.claim():
                     return self.send(200, json.dumps({"busy": True}))
@@ -203,7 +203,7 @@ def make_server(store: Path, port: int = 0):
             if not runner.claim():
                 return self.send(409, json.dumps({"error": "Another task is running."}))
             try:
-                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
+                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired", "wired_dinput")]
                 if len(ours) != 1:
                     return self.send(409, json.dumps({"error": "Connect the controller by cable, without other controllers."}))
                 ch = cli.open_channel(ours[0].info, 0x81)
@@ -236,7 +236,7 @@ def make_server(store: Path, port: int = 0):
             if not runner.claim():
                 return answer(note="Another task is running.")
             try:
-                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
+                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired", "wired_dinput")]
                 if len(ours) != 1:
                     return answer(note="Connect the controller by cable to change these settings.")
                 ch = cli.open_channel(ours[0].info, 0x81)
@@ -330,7 +330,7 @@ def make_server(store: Path, port: int = 0):
             ring = [recipes.RECIPES[k].title for k in keys if recipes.RECIPES[k].group == "ring"]
             
             # Filter tweaks for wired controller (no Bluetooth, no battery, no dongle)
-            is_wired = f.mode == "wired"
+            is_wired = f.mode in ("wired", "wired_dinput")
             wired_invalid = {"bt_xbox", "bt_rumble", "bt_rumble_long", "bt_plain_icon", "ble_interval", "ble_fast", "multi_host",
                             "battery_alerts", "battery_log", "battery_table", "dongle_360", "dongle_dinput"}
             

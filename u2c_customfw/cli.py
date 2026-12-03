@@ -15,7 +15,7 @@ from . import protocol
 from .protocol import app, boot
 from .transport import PermissionDenied, open_channel
 
-CONTROLLER_MODES = ("cable", "cable_360", "boot", "dongle", "dongle_paired", "wired")
+CONTROLLER_MODES = ("cable", "cable_360", "boot", "dongle", "dongle_paired", "wired", "wired_dinput")
 BOOT_HELP = "Turn the controller fully off, then hold LB + RB while plugging in the cable. The small light below the Home ring will blink white."
 RESTARTED = "The controller restarted with its new firmware."
 REPLUG = ("The controller hasn't come back yet: if macOS asks whether to allow the accessory to connect, allow it. Otherwise unplug the "
@@ -174,7 +174,7 @@ def _dongle_change(args, store, f, tweaks=(), source: str | None = None, chosen=
 
 
 def cmd_backup(args, store):
-    f = pick(("cable", "cable_360", "boot", "dongle", "dongle_paired", "wired"))
+    f = pick(("cable", "cable_360", "boot", "dongle", "dongle_paired", "wired", "wired_dinput"))
     if f.mode.startswith("dongle"):
         ch = open_channel(f.info, 0x81)
         try:
@@ -266,7 +266,7 @@ def _back():
     """Whether the controller came back by cable after the bootloader restarted it."""
     end = time.time() + BACK_WAIT
     while time.time() < end:
-        if any(f.mode in ("cable", "cable_360", "wired") for f in find()):
+        if any(f.mode in ("cable", "cable_360", "wired", "wired_dinput") for f in find()):
             return True
         time.sleep(STEP)
     return False
@@ -322,7 +322,7 @@ def _plan_and_write(args, f, plan, hint, done):
 
 def cmd_patch(args, store):
     need_accept(args, store)
-    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired"))
+    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired", "wired_dinput"))
     keys = [k for k in args.tweaks.split(",") if k]
     dongle = f.mode.startswith("dongle") or _dongle_in_boot(f)
     _check_shown(args, dongle)
@@ -334,7 +334,7 @@ def cmd_patch(args, store):
             if k not in keys:
                 raise Exit(2, f"--{'xinput' if k == 'dongle_360' else 'dinput'}-name needs the {k} tweak. Nothing was written.")
         return _dongle_change(args, store, f, keys, chosen=chosen)
-    if f.mode == "wired":
+    if f.mode in ("wired", "wired_dinput"):
         # Wired controller doesn't support Bluetooth, battery, or dongle tweaks
         wired_invalid = {"bt_xbox", "bt_rumble", "bt_rumble_long", "bt_plain_icon", "ble_interval", "ble_fast", "multi_host",
                          "battery_alerts", "battery_log", "battery_table", "dongle_360", "dongle_dinput"}
@@ -357,7 +357,7 @@ def cmd_patch(args, store):
 
 def cmd_restore(args, store):
     need_accept(args, store)
-    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired"))
+    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired", "wired_dinput"))
     dongle = f.mode.startswith("dongle") or _dongle_in_boot(f)
     _check_shown(args, dongle)
     if dongle:
