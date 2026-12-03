@@ -36,21 +36,28 @@ final class Diagnostics: NSObject, WKScriptMessageHandler {
     /// The 2C, never a real Xbox controller connected beside it with the same IDs: the last used of the others.
     /// `current` can outlive a disconnection, so it only counts while macOS still lists it.
     private var pad: GCController? {
-        let connected = GCController.controllers().filter { !realXboxNames.contains($0.vendorName ?? "") }
+        let connected = GCController.controllers().filter { !realXboxNames.contains($0.vendorName ?? "") && !($0.vendorName ?? "").hasPrefix("Xbox") }
         if let current = GCController.current, connected.contains(current) { return current }
         return connected.first
     }
 
-    /// The names of the real Xbox controllers connected over Bluetooth (manufacturer Microsoft), whose vendorName in
-    /// GameController is that HID product name. Read when controllers come and go, not on every input.
+    /// The names of the real Xbox controllers connected, of any model and by any connection (manufacturer Microsoft; the
+    /// 2C's firmware never says Microsoft), whose vendorName in GameController is that HID product name. Microsoft's pads
+    /// also call themselves "Xbox ...", which `pad` leaves out too. Read when controllers come and go, not on every input.
     private var realXboxNames: Set<String> = []
 
     private func refreshRealXbox() {
-        realXboxNames = Set(Self.bluetoothXbox().filter { Self.isRealXbox($0) }.compactMap { IOHIDDeviceGetProperty($0, kIOHIDProductKey as CFString) as? String })
+        let manager = IOHIDManagerCreate(kCFAllocatorDefault, IOOptionBits(kIOHIDOptionsTypeNone))
+        IOHIDManagerSetDeviceMatching(manager, [kIOHIDVendorIDKey: 0x045E] as CFDictionary)
+        IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
+        defer { IOHIDManagerClose(manager, IOOptionBits(kIOHIDOptionsTypeNone)) }
+        let devices = IOHIDManagerCopyDevices(manager) as? Set<IOHIDDevice> ?? []
+        realXboxNames = Set(devices.filter { Self.isRealXbox($0) }.compactMap { IOHIDDeviceGetProperty($0, kIOHIDProductKey as CFString) as? String })
     }
 
     private static func isRealXbox(_ device: IOHIDDevice) -> Bool {
-        IOHIDDeviceGetProperty(device, kIOHIDManufacturerKey as CFString) as? String == "Microsoft"
+        (IOHIDDeviceGetProperty(device, kIOHIDManufacturerKey as CFString) as? String)?.contains("Microsoft") == true
+            || (IOHIDDeviceGetProperty(device, kIOHIDProductKey as CFString) as? String)?.hasPrefix("Xbox") == true
     }
 
     /// The HID interfaces of 045e:0b13 pads over Bluetooth that take the 8-byte output report.
