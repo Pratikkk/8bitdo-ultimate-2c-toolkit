@@ -345,3 +345,19 @@ silicon), with the macOS app 1.2.0 installed through Homebrew.
 - Rumble was felt through GameController haptics (Core Haptics), through SDL 3.5.0 (`SDL_RumbleGamepad`, including an
   infinite-duration request), and in Ryujinx Canary 1.3.354 (SDL3 backend) in Mario Kart 8 Deluxe.
 - No other driver was needed for the controller.
+
+# Several Bluetooth devices (2026-12-02)
+
+Run on the maintainer's controller, firmware 1.09, with a Mac (macOS 27.2) and an iPhone, installed by cable from the
+command line with the 1.2 set (870 bytes). Each step was followed by a read-only backup, and the record at `0x7b000`
+was decoded from it.
+
+- After installing, the first start wrote a valid record: channel 1 at the address the controller already had.
+- Turned on with Home alone, the Mac connected without pairing, in under 8 s. Turned on with Home and right, the iPhone,
+  already paired at the next address, connected at once without pairing.
+- Pressing Home and a direction together just as the controller turns on is enough to choose the channel.
+- Pairing the iPhone on channel 2 gave that channel a new address; the stack replaced the iPhone's earlier record and
+  left the others. Pairing channel 2 again deleted the iPhone's record before the new pairing, as the tweak does; the
+  Mac's record and two older ones stayed, four in all.
+- A bond record doesn't change when its host reconnects, which the tweak relies on to tell a pairing from a
+  reconnection.

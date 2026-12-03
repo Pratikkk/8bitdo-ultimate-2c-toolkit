@@ -710,6 +710,15 @@ def settings_check():
     return [] if run.returncode == 0 else [(("settings",), run.stdout, "failed")]
 
 
+def multihost_check():
+    """firmware-src/test_multihost.c: Several Bluetooth devices, against a model of the bond table and of the hosts."""
+    with tempfile.TemporaryDirectory() as d:
+        exe = os.path.join(d, "m")
+        subprocess.run(["cc", "-DHOST", "-O1", "-o", exe, os.path.join(HERE, "multihost.c"), os.path.join(HERE, "test_multihost.c")], check=True)
+        run = subprocess.run([exe], capture_output=True, text=True)
+    return [] if run.returncode == 0 else [(("multihost",), run.stdout, "failed")]
+
+
 def ring_logic_check():
     bad = []
     for t in RING_TESTS:
@@ -740,7 +749,7 @@ def main():
         if run.returncode:
             sys.exit(f"FAIL: harness stopped after {len(out) - 1} reports: {run.stdout.splitlines()[-1]}")
     bad = [(v, o, why) for v, o in zip(vec, out) for why in [check(v, bytes.fromhex(o))] if why]
-    bad += rumble_check() + ring_check() + ring_logic_check() + settings_check()
+    bad += rumble_check() + ring_check() + ring_logic_check() + settings_check() + multihost_check()
     if len(out) != len(vec) or bad:
         for v, o, why in bad[:10]:
             print("input", [hex(x) if isinstance(x, int) else x for x in v], "got", o, "->", why)

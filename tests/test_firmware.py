@@ -394,6 +394,24 @@ class FromEarlierVersionsTest(unittest.TestCase):
         from u2c_customfw.ops import shown
         self.assertNotIn("battery_log", shown(st.recipes))
 
+    def test_several_bluetooth_devices_takes_over_the_battery_logs_zero_tail(self):
+        at = lambda img, a, n: img[a - image.BASE:a - image.BASE + n]
+        code = recipes._blob("mhcode.bin")
+        for keys in (["multi_host"], self.FOUR + ["multi_host"], self.FOUR + ["cpu_rest", "battery_log", "multi_host"]):
+            img = recipes.build(self.stock, keys, **self.k)
+            self.assertEqual(at(img, 0x9A6C, len(code)), code)
+            self.assertEqual(at(img, 0xA118, 4) + at(img, 0xA198, 4), recipes._blob("mhhooka.bin") + recipes._blob("mhhookb.bin"))
+            st = recipes.identify(img, **self.k)
+            self.assertEqual((st.known, st.recipes), (True, tuple(sorted(keys))), keys)
+        with_11 = bytearray(img)   # 1.1's log beside it, which ends where its code starts
+        with_11[0x9964 - image.BASE:0x9A6C - image.BASE] = recipes._blob("battlog11.bin")
+        self.assertEqual(recipes.identify(bytes(with_11), **self.k).recipes, tuple(sorted(keys)))
+        half = bytearray(img)      # its code without the hooks is no tweak's
+        half[0xA118 - image.BASE:0xA11C - image.BASE] = at(self.stock, 0xA118, 4)
+        self.assertFalse(recipes.identify(bytes(half), **self.k).known)
+        log = recipes.build(self.stock, self.FOUR + ["cpu_rest", "battery_log"], **self.k)   # the log's zeros: not this tweak
+        self.assertNotIn("multi_host", recipes.identify(log, **self.k).recipes)
+
     def test_cpu_rest_needs_a_ring_level(self):
         with self.assertRaises(RecipeError) as e:
             recipes.build(self.stock, ["cpu_rest"], **self.k)
