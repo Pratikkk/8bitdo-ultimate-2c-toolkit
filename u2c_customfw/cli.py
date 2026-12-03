@@ -63,6 +63,8 @@ def pick(modes=CONTROLLER_MODES):
     if not present or present[0].mode not in modes:
         if present and present[0].mode.startswith("dongle"):
             raise Exit(2, "That is the 2.4 GHz dongle, and this command only works with the controller.")
+        if present and present[0].mode in ("wired", "wired_dinput"):
+            raise Exit(2, "This toolkit only supports the 8BitDo Ultimate 2C Wireless controller (firmware 1.09).\nThe connected device is the Ultimate 2C Wired Controller, which has different firmware and is not supported.")
         want = "by cable" if "cable" in modes else "in update mode. " + BOOT_HELP
         raise Exit(2, f"No controller found {want}")
     return present[0]
@@ -187,6 +189,8 @@ def cmd_backup(args, store):
         has = dng.describe(tweaks) if known else "firmware this app doesn't recognise"
         args.say(f"Backup saved as “{path.name}”. The dongle has {has}.")
         return
+    if f.mode in ("wired", "wired_dinput"):
+        raise Exit(2, "This toolkit only supports the 8BitDo Ultimate 2C Wireless controller (firmware 1.09). The connected device is the Ultimate 2C Wired Controller, which has different firmware and is not supported.")
     ch = open_channel(f.info, 0 if f.mode == "boot" else 0x81)
     try:
         b = bkp.backup(ch, f.mode, store, args.progress)
@@ -322,7 +326,7 @@ def _plan_and_write(args, f, plan, hint, done):
 
 def cmd_patch(args, store):
     need_accept(args, store)
-    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired", "wired_dinput"))
+    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired"))
     keys = [k for k in args.tweaks.split(",") if k]
     dongle = f.mode.startswith("dongle") or _dongle_in_boot(f)
     _check_shown(args, dongle)
@@ -357,7 +361,7 @@ def cmd_patch(args, store):
 
 def cmd_restore(args, store):
     need_accept(args, store)
-    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired", "wired", "wired_dinput"))
+    f = pick(("boot", "cable", "cable_360", "dongle", "dongle_paired"))
     dongle = f.mode.startswith("dongle") or _dongle_in_boot(f)
     _check_shown(args, dongle)
     if dongle:

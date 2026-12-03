@@ -68,12 +68,13 @@ def make_server(store: Path, port: int = 0):
                 return self.send(403, "forbidden", "text/plain")
             path = self.path.split("?")[0]
             route = {"/api/state": self.api_state, "/api/events": self.api_events, "/api/firmware": self.api_firmware,
-                     "/api/settings": self.api_settings_read, "/api/linux-gamepad": self.api_linux_gamepad, "/api/busy": self.api_busy, "/api/update": self.api_update, "/api/battery": self.api_battery}.get(path)
+                     "/api/settings": self.api_settings_read, "/api/linux-gamepad": self.api_linux_gamepad, "/api/busy": self.api_busy, "/api/update": self.api_update, "/api/battery": self.api_battery,
+                     "/api/wired-extension": self.api_wired_extension}.get(path)
             if route:
                 return route()
             name = "index.html" if path == "/" else path.lstrip("/").removeprefix("static/")
             f = (STATIC / name).resolve()
-            if f.parent == STATIC.resolve() and f.is_file():
+            if f.is_file() and f.is_relative_to(STATIC.resolve()):
                 return self.send(200, f.read_bytes(), TYPES.get(f.suffix, "application/octet-stream"))
             self.send(404, "not found", "text/plain")
 
@@ -161,6 +162,52 @@ def make_server(store: Path, port: int = 0):
             """For the Mac app's quit and close guard: the server knows, even when the page has lost track."""
             if self.auth():
                 self.send(200, json.dumps({"writing": runner.writing}))
+
+        def api_wired_extension(self):
+            """Information about the Chrome extension for the 8BitDo Ultimate 2C Wired Controller.
+            The extension remaps the D-input mode (2dc8:301d) to standard Xbox gamepad layout for browser games."""
+            if not self.auth():
+                return
+            self.send(200, json.dumps({
+                "name": "8BitDo Ultimate 2C Gamepad Fix",
+                "version": "1.0.0",
+                "description": "Remaps the 8BitDo Ultimate 2C Wired (D-input mode, 2dc8:301d) to the standard Xbox gamepad layout for Amazon Luna and other browser games.",
+                "installation": {
+                    "steps": [
+                        "1. Put the controller in D-input mode: Hold B while plugging in the USB cable",
+                        "2. Verify in System Information → USB: Product ID should show 0x301d",
+                        "3. Open chrome://extensions and enable Developer mode",
+                        "4. Click 'Load unpacked' and select the extension folder from this app",
+                        "5. Click the extension icon and press buttons to verify mapping shows 'standard'",
+                        "6. Open Amazon Luna or other browser games and play"
+                    ],
+                    "extension_path": "web/static/extension",
+                    "test_page": "web/static/extension/test.html",
+                    "raw_test_page": "web/static/tools/raw-gamepad-test.html"
+                },
+                "supported_sites": [
+                    "luna.amazon.com",
+                    "luna.amazon.co.uk",
+                    "luna.amazon.de",
+                    "luna.amazon.fr",
+                    "luna.amazon.it",
+                    "luna.amazon.es",
+                    "luna.amazon.ca",
+                    "hardwaretester.com"
+                ],
+                "button_mapping": {
+                    "A/B/X/Y": "buttons 0/1/3/4 → A/B/X/Y",
+                    "LB/RB": "buttons 6/7 → LB/RB",
+                    "LT/RT": "buttons 8/9 + axes 4/3 (analog) → LT/RT",
+                    "Select/Start": "buttons 10/11 → View/Menu",
+                    "Home": "button 12 → Guide",
+                    "L3/R3": "buttons 13/14 → L3/R3",
+                    "L4/R4": "buttons 2/5 → not mapped",
+                    "Left stick": "axes 0/1 → axes 0/1",
+                    "Right stick": "axes 2/5 → axes 2/3",
+                    "D-pad": "hat switch on last axis → buttons 12-15"
+                }
+            }))
 
         def api_update(self):
             """A newer version, if there is one: {version, url}, or {}. The simulation never asks GitHub."""
@@ -306,6 +353,8 @@ def make_server(store: Path, port: int = 0):
                     note += " Over Bluetooth, you can test it in Diagnostics and change the Home ring in Settings."
                 return self.send(200, json.dumps({"note": note}))
             f = ours[0]
+            if f.mode in ("wired", "wired_dinput"):
+                return self.send(200, json.dumps({"error": "This toolkit only supports the 8BitDo Ultimate 2C Wireless controller (firmware 1.09). The connected device is the Ultimate 2C Wired Controller, which has different firmware and is not supported."}))
             try:
                 if f.mode.startswith("dongle") or cli._dongle_in_boot(f):
                     return self.dongle_report(f, in_boot=f.mode == "boot")

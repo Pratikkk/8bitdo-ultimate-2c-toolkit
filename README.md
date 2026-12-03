@@ -92,7 +92,28 @@ Other people reached the same goal on their own, and these are worth a look:
 - **[vomba/8bitdo-ultimate-2c-apple](https://github.com/vomba/8bitdo-ultimate-2c-apple)** changes just six bytes of firmware 1.09 so Apple uses its SN30 Pro+ profile: the smallest possible patch, without rumble. Its owner reports that it also works on Apple TV.
 - **[Crazyawk/8bitdo-ultimate2c-macos-rumble](https://github.com/Crazyawk/8bitdo-ultimate2c-macos-rumble)** brings Bluetooth rumble to CrossOver games, with patched firmware and an SDL shim.
 - **[lodo4nik/8bitdo-sdl-macos-fix](https://github.com/lodo4nik/8bitdo-sdl-macos-fix)** helps SDL games and CrossOver recognise the controller on macOS without touching its firmware, by changing one setting each time you log in.
-- **[amirreza225/8bitdo-ultimate-2c-mac](https://github.com/amirreza225/8bitdo-ultimate-2c-mac)** makes the Ultimate 2C **Wired** work in Chrome and Amazon Luna, with a browser extension. This app doesn't support that model.
+- **[amirreza225/8bitdo-ultimate-2c-mac](https://github.com/amirreza225/8bitdo-ultimate-2c-mac)** makes the Ultimate 2C **Wired** work in Chrome and Amazon Luna, with a browser extension. **This app now includes that extension** — see below.
+
+## 8BitDo Ultimate 2C Wired Controller (Browser Games)
+
+This app includes a **Chrome extension** (from [amirreza225/8bitdo-ultimate-2c-mac](https://github.com/amirreza225/8bitdo-ultimate-2c-mac)) that makes the Ultimate 2C Wired Controller work in browser games like Amazon Luna.
+
+The wired controller uses different firmware than the Wireless model and cannot be modified by this toolkit. However, for browser-based gaming:
+
+1. **Put the controller in D-input mode**: Hold **B** while plugging in the USB cable
+2. **Verify**: System Information → USB should show Product ID `0x301d`
+3. **Install the extension**:
+   - Open `chrome://extensions` and enable **Developer mode**
+   - Click **Load unpacked** and select the `web/static/extension` folder from this app
+   - Click the extension icon to verify mapping shows `mapping: standard`
+4. **Play** on Amazon Luna or test at `hardwaretester.com`
+
+The extension remaps the D-input layout to the W3C standard gamepad layout (Xbox Wireless Controller), clamps stick diagonals to the unit circle, and handles analog triggers correctly.
+
+Files included:
+- `web/static/extension/remap.js` — the remapping logic
+- `web/static/extension/test.html` — popup to verify mapping
+- `web/static/tools/raw-gamepad-test.html` — raw button/axis test page
 
 ## Credits
 

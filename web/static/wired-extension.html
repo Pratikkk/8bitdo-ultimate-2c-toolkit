@@ -1,0 +1,127 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>8BitDo Ultimate 2C Wired — Browser Extension</title>
+  <style>
+    body { font: 16px/1.6 -apple-system, BlinkMacSystemFont, sans-serif; max-width: 800px; margin: 2rem auto; padding: 0 1rem; color: #1a1a1a; }
+    h1 { color: #e84d1a; border-bottom: 2px solid #e84d1a; padding-bottom: 0.5rem; }
+    h2 { color: #333; margin-top: 2rem; }
+    .step { background: #f5f5f5; border-left: 4px solid #e84d1a; padding: 1rem; margin: 1rem 0; border-radius: 0 4px 4px 0; }
+    .step-number { font-weight: bold; color: #e84d1a; margin-right: 0.5rem; }
+    code { background: #f0f0f0; padding: 0.2rem 0.4rem; border-radius: 3px; font-family: monospace; }
+    pre { background: #1e1e1e; color: #d4d4d4; padding: 1rem; border-radius: 4px; overflow-x: auto; }
+    pre code { background: none; padding: 0; }
+    ul { padding-left: 1.5rem; }
+    li { margin: 0.5rem 0; }
+    .warning { background: #fff3cd; border: 1px solid #ffc107; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+    .info { background: #d1ecf1; border: 1px solid #bee5eb; padding: 1rem; border-radius: 4px; margin: 1rem 0; }
+    a { color: #e84d1a; text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    table { width: 100%; border-collapse: collapse; margin: 1rem 0; }
+    th, td { padding: 0.75rem; border: 1px solid #ddd; text-align: left; }
+    th { background: #f8f8f8; }
+    .btn { display: inline-block; background: #e84d1a; color: white; padding: 0.75rem 1.5rem; border-radius: 4px; text-decoration: none; margin: 0.5rem 0; }
+    .btn:hover { background: #d04318; color: white; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <h1>8BitDo Ultimate 2C Wired Controller — Browser Extension</h1>
+
+  <p>This app includes a <strong>Chrome extension</strong> (from <a href="https://github.com/amirreza225/8bitdo-ultimate-2c-mac" target="_blank">amirreza225/8bitdo-ultimate-2c-mac</a>) that makes the Ultimate 2C Wired Controller work in browser games like <strong>Amazon Luna</strong>.</p>
+
+  <div class="warning">
+    <strong>Important:</strong> The wired controller uses completely different firmware than the Wireless model. <strong>This firmware toolkit cannot modify the wired controller's firmware.</strong> The extension below provides browser game support only.
+  </div>
+
+  <h2>How It Works</h2>
+  <p>The wired controller has two USB modes:</p>
+  <ul>
+    <li><strong>XInput (default):</strong> <code>2dc8:310a</code> — macOS has no driver, controller is invisible</li>
+    <li><strong>D-input:</strong> <code>2dc8:301d</code> — Standard HID gamepad, but non-standard button layout</li>
+  </ul>
+  <p>The extension detects the D-input mode and remaps buttons/axes to the W3C <code>standard</code> gamepad layout (Xbox Wireless Controller), which Amazon Luna and other browser games support.</p>
+
+  <h2>Installation Steps</h2>
+
+  <div class="step">
+    <span class="step-number">1.</span> <strong>Put controller in D-input mode:</strong> Hold <kbd>B</kbd> button while plugging in the USB cable
+  </div>
+
+  <div class="step">
+    <span class="step-number">2.</span> <strong>Verify:</strong> Open <strong>System Information → USB</strong> — Product ID should show <code>0x301d</code>
+  </div>
+
+  <div class="step">
+    <span class="step-number">3.</span> <strong>Install Chrome extension:</strong>
+    <ul>
+      <li>Open <code>chrome://extensions</code> in Chrome/Edge/Brave</li>
+      <li>Enable <strong>Developer mode</strong> (top right toggle)</li>
+      <li>Click <strong>Load unpacked</strong></li>
+      <li>Select the <code>web/static/extension</code> folder from this app</li>
+    </ul>
+  </div>
+
+  <div class="step">
+    <span class="step-number">4.</span> <strong>Verify mapping:</strong> Click the extension toolbar icon — it should show <span style="color: #5d5; font-weight: bold;">mapping: standard</span>
+  </div>
+
+  <div class="step">
+    <span class="step-number">5.</span> <strong>Play!</strong> Open <a href="https://luna.amazon.com" target="_blank">Amazon Luna</a> or test at <a href="https://hardwaretester.com/gamepad" target="_blank">hardwaretester.com</a>
+  </div>
+
+  <h2>Supported Sites</h2>
+  <ul>
+    <li>Amazon Luna (all regions: <code>.com</code>, <code>.co.uk</code>, <code>.de</code>, <code>.fr</code>, <code>.it</code>, <code>.es</code>, <code>.ca</code>)</li>
+    <li><a href="https://hardwaretester.com/gamepad" target="_blank">hardwaretester.com</a> (for testing)</li>
+  </ul>
+
+  <h2>Button Mapping</h2>
+  <table>
+    <thead>
+      <tr><th>Controller</th><th>Raw (D-input)</th><th>Standard / Xbox</th></tr>
+    </thead>
+    <tbody>
+      <tr><td>A / B / X / Y</td><td>buttons 0 / 1 / 3 / 4</td><td>A / B / X / Y</td></tr>
+      <tr><td>LB / RB</td><td>buttons 6 / 7</td><td>LB / RB</td></tr>
+      <tr><td>LT / RT</td><td>buttons 8 / 9 + axes 4 / 3 (analog)</td><td>LT / RT (analog)</td></tr>
+      <tr><td>Select / Start</td><td>buttons 10 / 11</td><td>View / Menu</td></tr>
+      <tr><td>Home</td><td>button 12</td><td>Guide</td></tr>
+      <tr><td>L3 / R3</td><td>buttons 13 / 14</td><td>L3 / R3</td></tr>
+      <tr><td>L4 / R4 (back paddles)</td><td>buttons 2 / 5</td><td>not mapped</td></tr>
+      <tr><td>Left stick</td><td>axes 0 / 1</td><td>axes 0 / 1</td></tr>
+      <tr><td>Right stick</td><td>axes 2 / 5</td><td>axes 2 / 3</td></tr>
+      <tr><td>D-pad</td><td>hat switch on last axis</td><td>buttons 12–15 (diagonals supported)</td></tr>
+    </tbody>
+  </table>
+
+  <h2>Technical Details</h2>
+  <ul>
+    <li>Stick diagonals clamped to unit circle (like Xbox controller)</li>
+    <li>Analog triggers use axes 3/4, fallback to digital buttons until calibrated</li>
+    <li>D-pad hat switch converted to 4 directional buttons</li>
+    <li>Spoofs ID as <code>Xbox Wireless Controller (STANDARD GAMEPAD Vendor: 045e Product: 0b13)</code></li>
+    <li>Works in Chrome, Edge, Brave, and other Chromium browsers</li>
+    <li>Does NOT work in Safari (no extension support for gamepad remapping)</li>
+  </ul>
+
+  <h2>Test Pages</h2>
+  <ul>
+    <li><a href="/static/extension/test.html">Extension Test Page</a> — Shows remapped gamepad state</li>
+    <li><a href="/static/tools/raw-gamepad-test.html">Raw Gamepad Test</a> — Shows raw button/axis numbers for debugging</li>
+  </ul>
+
+  <h2>Limitations</h2>
+  <ul>
+    <li>No rumble support (browser Gamepad API vibration not implemented)</li>
+    <li>Native macOS games (Apple Arcade, GameController framework) won't see the controller</li>
+    <li>Only works in Chromium-based browsers with the extension loaded</li>
+    <li>Must re-enable D-input mode (hold B while plugging in) after each unplug</li>
+  </ul>
+
+  <p style="margin-top: 2rem; padding-top: 1rem; border-top: 1px solid #eee; color: #666; font-size: 0.9rem;">
+    Extension source: <a href="https://github.com/amirreza225/8bitdo-ultimate-2c-mac" target="_blank">amirreza225/8bitdo-ultimate-2c-mac</a> (MIT License)<br>
+    Firmware toolkit: <a href="https://github.com/arithon-f/8bitdo-ultimate-2c-toolkit" target="_blank">arithon-f/8bitdo-ultimate-2c-toolkit</a> (GPL-3.0)
+  </p>
+</body>
+</html>
