@@ -13,6 +13,9 @@ MODES = (
     (0x2DC8, 0x301C, 0xFFA0, "dongle"),
     (0x045E, 0x0B13, None, "bluetooth_xbox"),
     (0x2DC8, 0x301B, None, "bluetooth"),
+    # Ultimate 2C Wired Controller
+    (0x2DC8, 0x301D, 0xFF7A, "wired"),       # Wired controller update channel
+    (0x2DC8, 0x301D, None, "wired_dinput"),  # DInput mode (no update channel)
 )
 
 
@@ -43,5 +46,8 @@ def find() -> list[Found]:
                 if mode.startswith("bluetooth"):
                     if "Bluetooth" not in d.transport or any(f.mode == mode for f in out) or real_xbox(d):
                         continue
-                out.append(Found(d, "dongle_paired" if mode == "cable_360" and d.version == DONGLE_BCD else mode))
+                if mode == "cable_360" and d.version == DONGLE_BCD:
+                    out.append(Found(d, "dongle_paired"))
+                else:
+                    out.append(Found(d, mode))
     return out

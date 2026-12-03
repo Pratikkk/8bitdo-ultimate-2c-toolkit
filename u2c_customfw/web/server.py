@@ -102,7 +102,7 @@ def make_server(store: Path, port: int = 0):
             """Read the battery log by cable and save it as CSV in the app's folder, shown in Finder."""
             if runner.running:
                 return self.send(409, json.dumps({"error": "Another task is running."}))
-            ours = [f for f in cli.find() if f.mode in ("cable", "cable_360")]
+            ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
             if len(ours) != 1:
                 return self.send(200, json.dumps({"error": "Connect the controller by cable to save its battery log."}))
             try:
@@ -131,7 +131,7 @@ def make_server(store: Path, port: int = 0):
             if not self.auth():
                 return
             found = cli.find()
-            cable = [f for f in found if f.mode in ("cable", "cable_360")]
+            cable = [f for f in found if f.mode in ("cable", "cable_360", "wired")]
             if len(cable) == 1:
                 if not runner.claim():
                     return self.send(200, json.dumps({"busy": True}))
@@ -203,7 +203,7 @@ def make_server(store: Path, port: int = 0):
             if not runner.claim():
                 return self.send(409, json.dumps({"error": "Another task is running."}))
             try:
-                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360")]
+                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
                 if len(ours) != 1:
                     return self.send(409, json.dumps({"error": "Connect the controller by cable, without other controllers."}))
                 ch = cli.open_channel(ours[0].info, 0x81)
@@ -236,7 +236,7 @@ def make_server(store: Path, port: int = 0):
             if not runner.claim():
                 return answer(note="Another task is running.")
             try:
-                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360")]
+                ours = [f for f in cli.find() if f.mode in ("cable", "cable_360", "wired")]
                 if len(ours) != 1:
                     return answer(note="Connect the controller by cable to change these settings.")
                 ch = cli.open_channel(ours[0].info, 0x81)
@@ -328,16 +328,25 @@ def make_server(store: Path, port: int = 0):
                 return self.send(200, json.dumps({"error": str(e)}))
             keys = shown(st.recipes)
             ring = [recipes.RECIPES[k].title for k in keys if recipes.RECIPES[k].group == "ring"]
+            
+            # Filter tweaks for wired controller (no Bluetooth, no battery, no dongle)
+            is_wired = f.mode == "wired"
+            wired_invalid = {"bt_xbox", "bt_rumble", "bt_rumble_long", "bt_plain_icon", "ble_interval", "ble_fast", "multi_host",
+                            "battery_alerts", "battery_log", "battery_table", "dongle_360", "dongle_dinput"}
+            
+            available_tweaks = [{"key": k, "title": recipes.RECIPES[k].title, "on": k in keys}
+                               for k in shown(k for k, r in recipes.RECIPES.items() if not r.group)
+                               if not (is_wired and k in wired_invalid)]
+            
             self.send(200, json.dumps({"known": st.known, "recipes": keys, "version": version, "version_from": fw.version_from,
                                        "pending": fw.pending, "boot_identity": fw.boot_identity, "outdated": st.outdated, "update": update_available(st), "ring_level": fw.ring_level,
                                        "restore_backup": pick and {"name": pick.path.name, "taken": bkp.taken(pick.path), "firmware": bkp.describe(pick.state)},
                                        "unit_backups": sorted(b.path.name for b in here),
                                        "titles": [recipes.RECIPES[k].title for k in keys],
                                        "names": {k: {"label": r.name.label, "default": r.name.default, "max": r.name.max_len, "held": st.names.get(k)}
-                                                 for k, r in recipes.RECIPES.items() if r.name},
-                                       "tweaks": [{"key": k, "title": recipes.RECIPES[k].title, "on": k in keys}
-                                                  for k in shown(k for k, r in recipes.RECIPES.items() if not r.group)]
-                                                 + [{"key": "ring", "title": ring[0] if ring else "Home ring: normal", "on": bool(ring)}]}))
+                                                 for k, r in recipes.RECIPES.items() if r.name and not (is_wired and k in wired_invalid)},
+                                       "tweaks": available_tweaks
+                                            + [{"key": "ring", "title": ring[0] if ring else "Home ring: normal", "on": bool(ring)}]}))
 
         def dongle_report(self, f, in_boot=False):
             """The dongle, read-only: its firmware, its tweaks, and its backups here."""

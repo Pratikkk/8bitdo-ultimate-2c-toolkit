@@ -10,7 +10,7 @@ from .protocol import app
 
 def main():
     logging.basicConfig(level=logging.DEBUG, format="%(levelname)s %(name)s: %(message)s")
-    devices = [d for d in find() if d.mode in ("cable", "cable_360")]
+    devices = [d for d in find() if d.mode in ("cable", "cable_360", "wired")]
     if len(devices) != 1:
         raise SystemExit(f"Expected one USB controller, found {len(devices)}")
     print("Controller mode:", devices[0].mode)

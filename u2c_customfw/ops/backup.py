@@ -13,7 +13,7 @@ from ..protocol import boot
 from . import probe, shown
 from .plan import OpError, listed
 
-CABLE_MODES = ("cable", "cable_360")
+CABLE_MODES = ("cable", "cable_360", "wired")
 
 
 @dataclass
